@@ -15,7 +15,17 @@
 <p>Die Nutzung von Daten, die über Google-APIs empfangen werden, entspricht der <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).</p>
 <p>Du kannst die Verbindung in der App trennen und den Zugriff jederzeit unter <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> entziehen. Den App-Ordner kannst du in Google Drive unter Einstellungen → Apps verwalten löschen.</p>
 <h2>Online-Dienste, die du in der App nutzt</h2>
-<p>Für Funktionen wie Spielinfos, Cover-Suche, Barcode-Abfrage oder Updates ruft die App öffentliche Dienste direkt von deinem Gerät aus auf, z. B. BoardGameGeek, Wikipedia/Wikidata, GameUPC und GitHub (Updates). Die KI-Bilderkennung nutzt nur den Anbieter, den du selbst einträgst (z. B. Anthropic, Google, OpenAI oder einen eigenen Server), mit deinem eigenen Schlüssel. Dabei gelten die Datenschutzbestimmungen des jeweiligen Anbieters.</p>
+<p>Für einzelne Funktionen ruft die App öffentliche Dienste direkt von deinem Gerät aus auf. Dabei gelten die Datenschutzbestimmungen des jeweiligen Anbieters.</p>
+<p><strong>Beide Apps:</strong></p>
+<ul>
+<li>GitHub (Update-Prüfung und Download neuer Versionen)</li>
+<li>Google Play-Dienste / ML Kit (Barcode-Scanner; bei barkeep auch das Freistellen von Bildern, das auf dem Gerät läuft)</li>
+<li>KI-Bilderkennung, nur wenn du sie mit deinem eigenen API-Schlüssel einrichtest: Anthropic Claude, Google Gemini, OpenAI oder ein selbst gewählter Server. Fotos gehen direkt an den Anbieter, den du gewählt hast.</li>
+</ul>
+<p><strong>Boardshelf:</strong> BoardGameGeek, Wikipedia/Wikidata und GameUPC (Spielinfos, Cover, Barcode-Abfrage).</p>
+<p><strong>barkeep:</strong> TheCocktailDB (Rezeptsuche und Offline-Download), Open Food Facts (Produktdaten zum Barcode), Wikimedia Commons (Flaschenfotos) und Hugging Face (Community-Sammlung, nur wenn aktiviert).</p>
+<h2>barkeep im Browser</h2>
+<p>Die Web-Version von barkeep unter <a href="https://schnubbirunkel.github.io/Barkeep/">schnubbirunkel.github.io/Barkeep</a> speichert deine Daten nur im Browser, ohne Sync.</p>
 <h2>Löschen</h2>
 <p>Deinstallierst du eine App, werden ihre lokalen Daten gelöscht. Daten in deinem Google Drive löschst du wie oben beschrieben.</p>
 
