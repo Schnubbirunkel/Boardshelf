@@ -1,11 +1,6 @@
 package io.github.schnubbirunkel.boardshelf.update
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import io.github.schnubbirunkel.boardshelf.BuildConfig
 import io.github.schnubbirunkel.boardshelf.net.HttpException
 import kotlinx.coroutines.Dispatchers
@@ -16,8 +11,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
 
 /** A release on GitHub that is newer than the installed app. */
 data class AppRelease(
@@ -33,15 +26,14 @@ sealed interface UpdateState {
     data object Checking : UpdateState
     data object UpToDate : UpdateState
     data class Available(val release: AppRelease) : UpdateState
-    data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
-    data class ReadyToInstall(val release: AppRelease, val apk: File) : UpdateState
-    /** [release] is set when the download failed (shown in the prompt), null when the check failed. */
-    data class Failed(val message: String, val release: AppRelease? = null) : UpdateState
+    data class Failed(val message: String) : UpdateState
 }
 
 /**
- * Looks for a newer release of Boardshelf on GitHub, downloads its APK and hands it to the
- * system installer. Releases are signed with the same key, so they install over this version.
+ * Looks for a newer release of Boardshelf on GitHub. The APK itself is downloaded by the
+ * browser and installed by the system, so the app needs no install permission of its own
+ * (an app that installs packages itself is flagged by Play Protect when sideloaded).
+ * Releases are signed with the same key, so they install over this version.
  */
 class AppUpdater(private val context: Context, private val http: OkHttpClient) {
 
@@ -70,7 +62,7 @@ class AppUpdater(private val context: Context, private val http: OkHttpClient) {
     }
 
     suspend fun check(quiet: Boolean = false) {
-        if (_state.value is UpdateState.Checking || _state.value is UpdateState.Downloading) return
+        if (_state.value is UpdateState.Checking) return
         _state.value = UpdateState.Checking
         _state.value = try {
             val release = fetchLatest()
@@ -84,73 +76,18 @@ class AppUpdater(private val context: Context, private val http: OkHttpClient) {
     /** "Später": hides the prompt; a skipped version is only offered again by a manual check. */
     fun dismiss() {
         (_state.value as? UpdateState.Available)?.let { dismissedVersion = it.release.version }
-        if (_state.value !is UpdateState.Downloading) _state.value = UpdateState.Idle
+        _state.value = UpdateState.Idle
+    }
+
+    /** The download was handed to the browser: close the prompt, but offer it again next start if not installed. */
+    fun downloadStarted() {
+        _state.value = UpdateState.Idle
     }
 
     /** Manual check from the settings: shows a skipped version again. */
     suspend fun checkNow() {
         dismissedVersion = null
         check(quiet = false)
-    }
-
-    suspend fun download(release: AppRelease) {
-        if (_state.value is UpdateState.Downloading) return
-        _state.value = UpdateState.Downloading(release, 0f)
-        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val target = File(dir, "Boardshelf-${release.version}.apk")
-        _state.value = try {
-            withContext(Dispatchers.IO) {
-                val req = Request.Builder().url(release.apkUrl).header("Accept", "application/octet-stream").build()
-                http.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) throw HttpException(r.code, release.apkUrl)
-                    val body = r.body ?: throw IOException("Empty body")
-                    val total = body.contentLength().takeIf { it > 0 } ?: release.apkSize
-                    body.byteStream().use { input ->
-                        target.outputStream().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            var done = 0L
-                            var lastReported = 0f
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
-                                if (total > 0) {
-                                    val p = (done.toFloat() / total).coerceIn(0f, 1f)
-                                    if (p - lastReported >= 0.01f) {
-                                        lastReported = p
-                                        _state.value = UpdateState.Downloading(release, p)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (release.apkSize > 0 && target.length() != release.apkSize) throw IOException("Download incomplete")
-                }
-            }
-            UpdateState.ReadyToInstall(release, target)
-        } catch (e: Exception) {
-            target.delete()
-            UpdateState.Failed(e.message ?: e.javaClass.simpleName, release)
-        }
-    }
-
-    /** True if Android lets Boardshelf install packages (Android 8+ asks once per app). */
-    fun canInstall(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
-
-    fun installPermissionIntent(): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-
-    fun installIntent(apk: File): Intent {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        @Suppress("DEPRECATION")
-        return Intent(Intent.ACTION_INSTALL_PACKAGE)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-            .putExtra(Intent.EXTRA_RETURN_RESULT, false)
     }
 
     private suspend fun fetchLatest(): AppRelease? = withContext(Dispatchers.IO) {

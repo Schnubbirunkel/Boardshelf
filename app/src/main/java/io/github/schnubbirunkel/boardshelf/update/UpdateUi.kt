@@ -1,6 +1,5 @@
 package io.github.schnubbirunkel.boardshelf.update
 
-import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,94 +35,41 @@ import kotlinx.coroutines.launch
 
 /**
  * App-wide update prompt: checks GitHub once per app start and shows a dialog when a new
- * version is out. The same dialog shows the download progress and starts the installer.
+ * version is out. "Herunterladen" hands the APK to the browser; Android installs it from
+ * the download notification over the current version.
  */
 @Composable
 fun UpdatePrompt() {
     val context = LocalContext.current
     val updater = context.app().updater
     val state by updater.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var needsPermission by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { updater.checkInBackground() }
 
-    fun install(s: UpdateState.ReadyToInstall) {
-        if (!updater.canInstall()) {
-            needsPermission = true
-            runCatching { context.startActivity(updater.installPermissionIntent()) }
-            return
-        }
-        needsPermission = false
-        try {
-            context.startActivity(updater.installIntent(s.apk))
-        } catch (_: ActivityNotFoundException) {
-            context.openUrl(s.release.pageUrl)
-        }
-    }
-
-    // Start the installer as soon as the download is finished.
-    LaunchedEffect(state) {
-        (state as? UpdateState.ReadyToInstall)?.let { install(it) }
-    }
-
-    when (val s = state) {
-        is UpdateState.Available -> if (s.release.version != updater.dismissedVersion) {
-            AlertDialog(
-                onDismissRequest = { updater.dismiss() },
-                title = { Text(stringResource(R.string.update_available_title, s.release.version)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.update_installed_version, updater.installedVersion), style = MaterialTheme.typography.bodySmall)
-                        val notes = releaseNotesText(s.release.notes)
-                        if (notes.isNotBlank()) {
-                            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                                Text(notes, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
+    val s = state as? UpdateState.Available ?: return
+    if (s.release.version == updater.dismissedVersion) return
+    AlertDialog(
+        onDismissRequest = { updater.dismiss() },
+        title = { Text(stringResource(R.string.update_available_title, s.release.version)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.update_installed_version, updater.installedVersion), style = MaterialTheme.typography.bodySmall)
+                val notes = releaseNotesText(s.release.notes)
+                if (notes.isNotBlank()) {
+                    Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                        Text(notes, style = MaterialTheme.typography.bodyMedium)
                     }
-                },
-                confirmButton = {
-                    Button(onClick = { scope.launch { updater.download(s.release) } }) { Text(stringResource(R.string.update_install)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { updater.dismiss() }) { Text(stringResource(R.string.update_later)) }
                 }
-            )
+                Text(stringResource(R.string.update_browser_explain), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Button(onClick = { updater.downloadStarted(); context.openUrl(s.release.apkUrl) }) { Text(stringResource(R.string.update_download)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { updater.dismiss() }) { Text(stringResource(R.string.update_later)) }
         }
-        is UpdateState.Downloading -> AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.update_downloading, s.release.version)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("${(s.progress * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {}
-        )
-        is UpdateState.ReadyToInstall -> AlertDialog(
-            onDismissRequest = { updater.dismiss() },
-            title = { Text(stringResource(R.string.update_ready_title, s.release.version)) },
-            text = {
-                Text(stringResource(if (needsPermission) R.string.update_permission_explain else R.string.update_ready_explain))
-            },
-            confirmButton = { Button(onClick = { install(s) }) { Text(stringResource(R.string.update_install)) } },
-            dismissButton = { TextButton(onClick = { updater.dismiss() }) { Text(stringResource(R.string.update_later)) } }
-        )
-        is UpdateState.Failed -> if (s.release != null) {
-            AlertDialog(
-                onDismissRequest = { updater.dismiss() },
-                title = { Text(stringResource(R.string.update_failed)) },
-                text = { Text(s.message) },
-                confirmButton = { Button(onClick = { scope.launch { updater.download(s.release) } }) { Text(stringResource(R.string.update_retry)) } },
-                dismissButton = {
-                    TextButton(onClick = { updater.dismiss(); context.openUrl(s.release.pageUrl) }) { Text(stringResource(R.string.update_open_github)) }
-                }
-            )
-        }
-        else -> Unit
-    }
+    )
 }
 
 /** "Updates" section for the settings screen. */
@@ -148,7 +94,7 @@ fun UpdateSettings() {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(
-            enabled = state !is UpdateState.Checking && state !is UpdateState.Downloading,
+            enabled = state !is UpdateState.Checking,
             onClick = { scope.launch { updater.checkNow() } }
         ) { Text(stringResource(R.string.update_check_now)) }
         OutlinedButton(onClick = { context.openUrl(AppUpdater.RELEASES_URL) }) { Text(stringResource(R.string.update_all_releases)) }
@@ -157,9 +103,8 @@ fun UpdateSettings() {
         UpdateState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
         UpdateState.UpToDate -> Text(stringResource(R.string.update_up_to_date), style = MaterialTheme.typography.bodySmall)
         is UpdateState.Available -> Text(stringResource(R.string.update_available_title, s.release.version), style = MaterialTheme.typography.bodySmall)
-        is UpdateState.Failed -> if (s.release == null) {
+        is UpdateState.Failed ->
             Text(stringResource(R.string.update_check_failed, s.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
         else -> Unit
     }
 }

@@ -237,15 +237,9 @@
     <string name="update_title">Updates</string>
     <string name="update_installed_version">Installed: version %1$s</string>
     <string name="update_available_title">Version %1$s is available</string>
-    <string name="update_install">Install</string>
     <string name="update_later">Later</string>
-    <string name="update_downloading">Downloading version %1$s…</string>
-    <string name="update_ready_title">Version %1$s is downloaded</string>
-    <string name="update_ready_explain">Tap “Install” and confirm the update. Your collection is kept.</string>
-    <string name="update_permission_explain">Allow Boardshelf to install apps in the Android settings (“Install unknown apps”), then tap “Install” again.</string>
-    <string name="update_failed">Update failed</string>
-    <string name="update_retry">Try again</string>
-    <string name="update_open_github">Open on GitHub</string>
+    <string name="update_download">Download</string>
+    <string name="update_browser_explain">The APK is downloaded in your browser. Then tap the finished download to install it over the current app – your collection is kept.</string>
     <string name="update_auto">Check for updates automatically</string>
     <string name="update_auto_explain">Looks for a new version on GitHub when the app starts.</string>
     <string name="update_check_now">Check now</string>

@@ -236,15 +236,9 @@
     <string name="update_title">Updates</string>
     <string name="update_installed_version">Installiert: Version %1$s</string>
     <string name="update_available_title">Version %1$s ist da</string>
-    <string name="update_install">Installieren</string>
     <string name="update_later">Später</string>
-    <string name="update_downloading">Lade Version %1$s…</string>
-    <string name="update_ready_title">Version %1$s ist geladen</string>
-    <string name="update_ready_explain">Tippe auf „Installieren“ und bestätige die Aktualisierung. Deine Sammlung bleibt erhalten.</string>
-    <string name="update_permission_explain">Erlaube Boardshelf in den Android-Einstellungen, Apps zu installieren („Unbekannte Apps installieren“), und tippe dann noch einmal auf „Installieren“.</string>
-    <string name="update_failed">Update fehlgeschlagen</string>
-    <string name="update_retry">Erneut versuchen</string>
-    <string name="update_open_github">Auf GitHub öffnen</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_browser_explain">Die APK wird im Browser geladen. Tippe danach auf den fertigen Download, um sie über die vorhandene App zu installieren – deine Sammlung bleibt erhalten.</string>
     <string name="update_auto">Automatisch nach Updates suchen</string>
     <string name="update_auto_explain">Beim Start der App wird auf GitHub nach einer neuen Version gesucht.</string>
     <string name="update_check_now">Jetzt suchen</string>
