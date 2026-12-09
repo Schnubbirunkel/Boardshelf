@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -925,11 +927,15 @@ class Repository(
 
     // ---------------------------------------------------------------- backup
 
-    suspend fun exportBackup(target: Uri) = withContext(Dispatchers.IO) {
+    suspend fun exportBackup(target: Uri): Unit = withContext(Dispatchers.IO) {
+        context.contentResolver.openOutputStream(target).use { os -> exportBackup(requireNotNull(os)) }
+    }
+
+    /** Writes the whole collection (database + covers, photos, rulebooks) as ZIP to [os] and closes it. */
+    suspend fun exportBackup(os: OutputStream): Unit = withContext(Dispatchers.IO) {
         db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
         val dbFile = context.getDatabasePath(AppDatabase.NAME)
-        context.contentResolver.openOutputStream(target).use { os ->
-            requireNotNull(os)
+        run {
             ZipOutputStream(os.buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry("db/${AppDatabase.NAME}"))
                 dbFile.inputStream().use { it.copyTo(zip) }
@@ -950,10 +956,14 @@ class Repository(
     }
 
     /** Restores a backup. The app has to be restarted afterwards. */
-    suspend fun importBackup(source: Uri) = withContext(Dispatchers.IO) {
+    suspend fun importBackup(source: Uri): Unit = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(source).use { input -> importBackup(requireNotNull(input)) }
+    }
+
+    /** Restores a backup ZIP from [input] (closed afterwards). The app has to be restarted afterwards. */
+    suspend fun importBackup(input: InputStream): Unit = withContext(Dispatchers.IO) {
         val staging = File(context.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
-        context.contentResolver.openInputStream(source).use { input ->
-            requireNotNull(input)
+        run {
             ZipInputStream(input.buffered()).use { zip ->
                 var e = zip.nextEntry
                 while (e != null) {

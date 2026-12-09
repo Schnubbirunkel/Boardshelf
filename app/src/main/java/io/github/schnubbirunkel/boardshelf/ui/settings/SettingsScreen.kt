@@ -265,6 +265,10 @@ fun SettingsScreen(onBack: () -> Unit, onBggImport: () -> Unit = {}) {
                     }
             }
 
+            Section(stringResource(R.string.drive_title)) {
+                io.github.schnubbirunkel.boardshelf.sync.DriveSettings()
+            }
+
             Section(stringResource(R.string.settings_backup)) {
                 Text(stringResource(R.string.settings_backup_explain), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

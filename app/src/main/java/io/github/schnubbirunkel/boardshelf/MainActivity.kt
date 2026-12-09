@@ -166,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 UpdatePrompt()
+                io.github.schnubbirunkel.boardshelf.sync.DrivePrompt()
                 }
             }
         }

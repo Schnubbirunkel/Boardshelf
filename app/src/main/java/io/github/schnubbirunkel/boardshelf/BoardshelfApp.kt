@@ -1,12 +1,17 @@
 package io.github.schnubbirunkel.boardshelf
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.room.InvalidationTracker
 import io.github.schnubbirunkel.boardshelf.data.AppDatabase
 import io.github.schnubbirunkel.boardshelf.data.Repository
 import io.github.schnubbirunkel.boardshelf.data.SettingsStore
 import io.github.schnubbirunkel.boardshelf.net.BggApi
 import io.github.schnubbirunkel.boardshelf.net.WikiApi
 import io.github.schnubbirunkel.boardshelf.net.createHttpClient
+import io.github.schnubbirunkel.boardshelf.sync.DriveBackup
 import io.github.schnubbirunkel.boardshelf.ui.box3d.TextureCache
 import io.github.schnubbirunkel.boardshelf.update.AppUpdater
 import io.github.schnubbirunkel.boardshelf.util.AppFiles
@@ -17,6 +22,8 @@ class BoardshelfApp : Application() {
     lateinit var textures: TextureCache
         private set
     lateinit var updater: AppUpdater
+        private set
+    lateinit var drive: DriveBackup
         private set
 
     override fun onCreate() {
@@ -37,5 +44,17 @@ class BoardshelfApp : Application() {
         )
         textures = TextureCache(this, files)
         updater = AppUpdater(this, http)
+        drive = DriveBackup(this, repository, http)
+
+        // Google Drive backup: remember changes, upload them when the app is left, check for newer data on start.
+        repository.db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(
+            arrayOf("shelves", "games", "save_states", "save_state_photos", "manuals")
+        ) {
+            override fun onInvalidated(tables: Set<String>) = drive.markDirty()
+        })
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = drive.onForeground()
+            override fun onStop(owner: LifecycleOwner) = drive.onBackground()
+        })
     }
 }
