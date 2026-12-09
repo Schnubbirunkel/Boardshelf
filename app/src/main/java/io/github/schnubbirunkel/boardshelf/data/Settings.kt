@@ -24,6 +24,11 @@ class SettingsStore(context: Context) {
 
     val current: AppSettings get() = _state.value
 
+    /** Board width (cm) at which the "fill the boards" hint was last dismissed – it only comes back on a wider screen. */
+    var fillHintDismissedCm: Float
+        get() = prefs.getFloat("fillHintDismissedCm", 0f)
+        set(v) { prefs.edit().putFloat("fillHintDismissedCm", v).apply() }
+
     private fun read() = AppSettings(
         bggToken = prefs.getString("bggToken", "") ?: "",
         bggUsername = prefs.getString("bggUsername", "") ?: "",

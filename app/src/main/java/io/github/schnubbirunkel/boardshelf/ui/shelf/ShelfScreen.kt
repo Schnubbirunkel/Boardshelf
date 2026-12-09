@@ -106,6 +106,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import io.github.schnubbirunkel.boardshelf.data.Repository
 import io.github.schnubbirunkel.boardshelf.data.Shelf
+import io.github.schnubbirunkel.boardshelf.data.ShelfFill
 import io.github.schnubbirunkel.boardshelf.ui.appViewModel
 import io.github.schnubbirunkel.boardshelf.ui.box3d.ShelfBox
 import io.github.schnubbirunkel.boardshelf.ui.theme.ShelfLabelStyle
@@ -138,6 +139,24 @@ class ShelfViewModel(private val repo: Repository) : ViewModel() {
         viewModelScope.launch { repo.applyOrder(order) }
     }
 
+    val capacityCm = repo.shelfCapacityCm()
+    private val fillHintDismissed = kotlinx.coroutines.flow.MutableStateFlow(repo.settings.fillHintDismissedCm >= capacityCm - 1f)
+
+    /** Shown when the boards were filled on a narrower screen (e.g. a backup from the phone on a tablet). */
+    val showFillHint = combine(state, fillHintDismissed) { st, dismissed ->
+        !dismissed && st != null && ShelfFill.looksUnderfilled(st.shelves, st.games, capacityCm)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun dismissFillHint() {
+        repo.settings.fillHintDismissedCm = capacityCm
+        fillHintDismissed.value = true
+    }
+
+    fun fillShelves() {
+        fillHintDismissed.value = true
+        viewModelScope.launch { repo.fillShelvesToScreen() }
+    }
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,6 +178,7 @@ fun ShelfScreen(
     var menu by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf<Opening?>(null) }
     var editMode by rememberSaveable { mutableStateOf(false) }
+    var confirmFill by remember { mutableStateOf(false) }
     // search: the result list is shown while typing; picking a result hides it and jumps to the box
     var resultsOpen by remember { mutableStateOf(true) }
     var focusId by remember { mutableStateOf<Long?>(null) }
@@ -214,6 +234,7 @@ fun ShelfScreen(
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.shelf_edit_title)) }, onClick = { menu = false; editMode = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_manage_shelves)) }, onClick = { menu = false; onManageShelves() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.shelf_fill_menu)) }, onClick = { menu = false; confirmFill = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.covers_load_missing)) }, onClick = { menu = false; vm.loadMissingCovers() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.import_title)) }, onClick = { menu = false; onBggImport() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_settings)) }, onClick = { menu = false; onSettings() })
@@ -269,6 +290,23 @@ fun ShelfScreen(
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
+            val fillHint by vm.showFillHint.collectAsStateWithLifecycle()
+            if (fillHint && !editMode && !searching) {
+                Row(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = padding.calculateBottomPadding() + 52.dp, start = 24.dp, end = 24.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xF0161A20))
+                        .glass(RoundedCornerShape(22.dp))
+                        .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.shelf_fill_hint), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+                    androidx.compose.material3.TextButton(onClick = vm::fillShelves) { Text(stringResource(R.string.shelf_fill_action)) }
+                    IconButton(onClick = vm::dismissFillHint, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, stringResource(R.string.action_close), Modifier.size(16.dp)) }
+                }
+            }
             val batch by vm.batch.collectAsStateWithLifecycle()
             batch?.let { b ->
                 Row(
@@ -319,6 +357,15 @@ fun ShelfScreen(
                 }
             }
         }
+    }
+    if (confirmFill) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmFill = false },
+            title = { Text(stringResource(R.string.shelf_fill_menu)) },
+            text = { Text(stringResource(R.string.shelf_fill_text)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmFill = false; vm.fillShelves() }) { Text(stringResource(R.string.shelf_fill_action)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmFill = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
     opening?.let { o ->
         OpeningOverlay(o, onFinished = { onOpenGame(o.game.id) }, onReset = { opening = null })

@@ -223,6 +223,10 @@
     </plurals>
     <string name="shelf_count">%1$d Spiele</string>
     <string name="shelf_default_name">Regalboden %1$d</string>
+    <string name="shelf_fill_menu">Böden auf Bildschirmbreite füllen</string>
+    <string name="shelf_fill_hint">Die Böden sind auf diesem Bildschirm nur teilweise gefüllt.</string>
+    <string name="shelf_fill_action">Böden füllen</string>
+    <string name="shelf_fill_text">Die Schachteln werden neu verteilt, sodass jeder Boden bis zur Breite dieses Bildschirms gefüllt ist. Die Reihenfolge bleibt gleich, es ändert sich nur, auf welchem Boden sie stehen. Leere Böden am Ende werden entfernt, bei Bedarf kommen neue dazu.</string>
     <string name="shelf_edit_hint">Schachtel lange drücken und an den neuen Platz ziehen</string>
     <string name="shelf_edit_title">Regal umsortieren</string>
     <string name="shelf_empty_text">Suche bei BoardGameGeek oder Wikidata, importiere deine BGG-Sammlung oder lade in den Einstellungen die Demo-Sammlung.</string>

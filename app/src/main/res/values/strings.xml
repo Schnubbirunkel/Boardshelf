@@ -224,6 +224,10 @@
     </plurals>
     <string name="shelf_count">%1$d games</string>
     <string name="shelf_default_name">Board %1$d</string>
+    <string name="shelf_fill_menu">Fill boards to screen width</string>
+    <string name="shelf_fill_hint">The boards are only partly filled on this screen.</string>
+    <string name="shelf_fill_action">Fill boards</string>
+    <string name="shelf_fill_text">The boxes are distributed anew so that each board is filled up to the width of this screen. Their order stays the same, only the boards they stand on change. Empty boards at the end are removed, new ones are added when needed.</string>
     <string name="shelf_edit_hint">Long-press a box and drag it to its new place</string>
     <string name="shelf_edit_title">Rearrange shelf</string>
     <string name="shelf_empty_text">Search BoardGameGeek or Wikidata, import your BGG collection or load the demo collection in the settings.</string>

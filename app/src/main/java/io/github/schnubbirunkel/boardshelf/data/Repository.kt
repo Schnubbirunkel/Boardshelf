@@ -62,10 +62,32 @@ class Repository(
     }
 
     /** Usable width of one shelf board in cm on this device (the shelf is drawn at 4.3 dp per cm). */
-    private fun shelfCapacityCm(): Float {
+    fun shelfCapacityCm(): Float {
         val dm = context.resources.displayMetrics
-        val widthDp = minOf(dm.widthPixels, dm.heightPixels) / dm.density
-        return ((widthDp - 44f) / 4.3f).coerceAtLeast(20f)
+        return ShelfFill.capacityCm(minOf(dm.widthPixels, dm.heightPixels) / dm.density)
+    }
+
+    private fun isAutoShelfName(shelf: Shelf): Boolean {
+        val pattern = Regex.escape(context.getString(R.string.shelf_default_name, 999_999)).replace("999999", "\\E\\d+\\Q")
+        return Regex(pattern).matches(shelf.name.trim()) || Regex("(Board|Regalboden) \\d+").matches(shelf.name.trim())
+    }
+
+    /**
+     * Distributes all boxes anew so that every board is filled up to the width of this screen. The
+     * order of the boxes stays the same; boards are added when needed, empty boards at the end that
+     * still have their automatic name are removed.
+     */
+    suspend fun fillShelvesToScreen() {
+        ensureShelves()
+        val shelves = db.shelves().all()
+        val plan = ShelfFill.plan(shelves, db.games().all(), shelfCapacityCm(), ::isAutoShelfName)
+        val order = HashMap(plan.order)
+        plan.newBoards.forEach { ids ->
+            addShelf(null)
+            order[db.shelves().all().last().id] = ids
+        }
+        applyOrder(order)
+        plan.removeBoards.forEach { id -> shelves.firstOrNull { it.id == id }?.let { db.shelves().delete(it) } }
     }
 
     /**
@@ -80,7 +102,7 @@ class Repository(
         val lastUsed = shelves.indexOfLast { s -> games.any { it.shelfId == s.id } }.coerceAtLeast(0)
         for (i in lastUsed until shelves.size) {
             val onShelf = games.filter { it.shelfId == shelves[i].id }
-            val used = onShelf.sumOf { (it.boxDepthCm + 0.25f).toDouble() }
+            val used = onShelf.sumOf { ShelfFill.widthCm(it).toDouble() }
             if (onShelf.isEmpty() || used + depthCm <= cap) {
                 return shelves[i].id to ((onShelf.maxOfOrNull { it.position } ?: -1) + 1)
             }
