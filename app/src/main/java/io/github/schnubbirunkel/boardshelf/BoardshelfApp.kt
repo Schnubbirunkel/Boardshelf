@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.room.InvalidationTracker
+import kotlinx.coroutines.launch
 import io.github.schnubbirunkel.boardshelf.data.AppDatabase
 import io.github.schnubbirunkel.boardshelf.data.Repository
 import io.github.schnubbirunkel.boardshelf.data.SettingsStore
@@ -52,6 +53,10 @@ class BoardshelfApp : Application() {
         ) {
             override fun onInvalidated(tables: Set<String>) = drive.markDirty()
         })
+        // after a restore (e.g. from the tablet), spread the boxes over the boards of this screen
+        if (settings.reflowPending) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { drive.withoutUpload { repository.reflowAfterImportIfNeeded() } }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = drive.onForeground()
             override fun onStop(owner: LifecycleOwner) = drive.onBackground()

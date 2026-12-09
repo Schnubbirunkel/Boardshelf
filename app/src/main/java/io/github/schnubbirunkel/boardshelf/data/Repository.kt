@@ -93,6 +93,19 @@ class Repository(
     }
 
     /**
+     * After a backup from another device was restored: the boards were filled for that device's screen
+     * width, so they are filled anew for this one (order of the boxes stays). Returns true if it did.
+     */
+    suspend fun reflowAfterImportIfNeeded(): Boolean {
+        if (!settings.reflowPending) return false
+        val source = settings.reflowSourceCm.takeIf { it > 0f }
+        settings.reflowPending = false
+        val needed = ShelfFill.needsReflowAfterImport(source, db.shelves().all(), db.games().all(), shelfCapacityCm())
+        if (needed) fillShelvesToScreen()
+        return needed
+    }
+
+    /**
      * Where a new box goes: the board after the last used one that still has room; when all
      * boards are full, a new board is added automatically.
      */
@@ -943,6 +956,10 @@ class Repository(
                 zip.putNextEntry(ZipEntry("settings/bgg_username.txt"))
                 zip.write(settings.current.bggUsername.toByteArray())
                 zip.closeEntry()
+                // board width of this screen, so that a device with another width re-fills the boards
+                zip.putNextEntry(ZipEntry(SHELF_CAPACITY_ENTRY))
+                zip.write(shelfCapacityCm().toString().toByteArray())
+                zip.closeEntry()
                 listOf("covers", "savestates", "manuals").forEach { dirName ->
                     val dir = File(files.root, dirName)
                     dir.walkTopDown().filter { it.isFile }.forEach { f ->
@@ -988,11 +1005,15 @@ class Repository(
         File(staging, "settings/bgg_username.txt").takeIf { it.exists() }?.readText()?.let { u ->
             if (u.isNotBlank()) settings.update { it.copy(bggUsername = u) }
         }
+        settings.reflowSourceCm = File(staging, SHELF_CAPACITY_ENTRY).takeIf { it.exists() }
+            ?.readText()?.trim()?.toFloatOrNull() ?: -1f
+        settings.reflowPending = true
         staging.deleteRecursively()
     }
 
     companion object {
         const val MIN_COVER_PX = 150
+        private const val SHELF_CAPACITY_ENTRY = "settings/shelf_capacity_cm.txt"
     }
 }
 

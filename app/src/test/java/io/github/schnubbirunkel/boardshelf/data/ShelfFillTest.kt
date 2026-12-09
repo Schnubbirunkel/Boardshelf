@@ -48,4 +48,22 @@ class ShelfFillTest {
         assertFalse(ShelfFill.looksUnderfilled(shelves(10), games(10, 11), phone))
         assertFalse(ShelfFill.looksUnderfilled(shelves(1), games(1, 5), tablet))
     }
+
+    @Test fun tabletLayoutIsOverfilledOnPhone() {
+        val g = games(10, 11)
+        val plan = ShelfFill.plan(shelves(10), g, tablet) { true }
+        val onTablet = g.map { game -> game.copy(shelfId = plan.order.entries.first { game.id in it.value }.key) }
+        assertTrue(ShelfFill.looksOverfilled(shelves(10), onTablet, phone))
+        assertFalse(ShelfFill.looksOverfilled(shelves(10), onTablet, tablet))
+    }
+
+    @Test fun reflowAfterImportOnlyForOtherWidth() {
+        val g = games(4, 5)
+        assertTrue(ShelfFill.needsReflowAfterImport(tablet, shelves(4), g, phone))
+        assertTrue(ShelfFill.needsReflowAfterImport(phone, shelves(4), g, tablet))
+        assertFalse(ShelfFill.needsReflowAfterImport(phone + 0.5f, shelves(4), g, phone))
+        // older backups without the width: only when the boards do not fit this screen
+        assertFalse(ShelfFill.needsReflowAfterImport(null, shelves(4), g, phone))
+        assertTrue(ShelfFill.needsReflowAfterImport(null, shelves(2), games(2, 30), phone))
+    }
 }

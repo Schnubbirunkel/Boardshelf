@@ -138,9 +138,27 @@ class DriveBackup(
 
     // ------------------------------------------------------------------ change tracking
 
+    @Volatile private var quiet = false
+
+    /**
+     * Runs a change that only concerns this device (e.g. how the boxes are spread over the boards of
+     * this screen) without marking the collection as changed, so it is not uploaded on its own.
+     */
+    suspend fun <T> withoutUpload(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        quiet = true
+        try {
+            val r = block()
+            // Room reports changes asynchronously after the transaction – give it time while still quiet
+            kotlinx.coroutines.delay(2000)
+            r
+        } finally {
+            quiet = false
+        }
+    }
+
     /** Something in the collection changed (called by the database observer). */
     fun markDirty() {
-        if (_state.value.dirty) return
+        if (quiet || _state.value.dirty) return
         prefs.edit().putBoolean(K_DIRTY, true).apply()
         _state.update { it.copy(dirty = true) }
     }

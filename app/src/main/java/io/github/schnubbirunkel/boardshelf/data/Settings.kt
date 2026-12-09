@@ -29,6 +29,17 @@ class SettingsStore(context: Context) {
         get() = prefs.getFloat("fillHintDismissedCm", 0f)
         set(v) { prefs.edit().putFloat("fillHintDismissedCm", v).apply() }
 
+    /**
+     * Set when a backup was restored: the boards are re-filled for this screen on the next start.
+     * [reflowSourceCm] is the board width of the device that made the backup (< 0 = unknown).
+     */
+    var reflowPending: Boolean
+        get() = prefs.getBoolean("reflowPending", false)
+        set(v) { prefs.edit().putBoolean("reflowPending", v).commit() }
+    var reflowSourceCm: Float
+        get() = prefs.getFloat("reflowSourceCm", -1f)
+        set(v) { prefs.edit().putFloat("reflowSourceCm", v).commit() }
+
     private fun read() = AppSettings(
         bggToken = prefs.getString("bggToken", "") ?: "",
         bggUsername = prefs.getString("bggUsername", "") ?: "",

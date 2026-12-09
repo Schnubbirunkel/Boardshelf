@@ -80,4 +80,24 @@ object ShelfFill {
         if (fill.size < 2) return false
         return fill.max() < capacityCm * 0.75
     }
+
+    /** True when at least one board holds more boxes than fit on this screen (filled on a wider screen). */
+    fun looksOverfilled(shelves: List<Shelf>, games: List<Game>, capacityCm: Float): Boolean {
+        val ids = shelves.map { it.id }.toSet()
+        return games.filter { it.shelfId in ids }.groupBy { it.shelfId }.values
+            .any { l -> l.size > 1 && l.sumOf { widthCm(it).toDouble() } > capacityCm + 0.5 }
+    }
+
+    /**
+     * Whether the boards must be re-filled after a backup (e.g. from Google Drive) was loaded.
+     * [sourceCm] is the board width of the device that made the backup (null for older backups,
+     * then only boards that are too full for this screen count).
+     */
+    fun needsReflowAfterImport(
+        sourceCm: Float?,
+        shelves: List<Shelf>,
+        games: List<Game>,
+        capacityCm: Float,
+    ): Boolean = if (sourceCm != null) kotlin.math.abs(sourceCm - capacityCm) > 1f
+    else looksOverfilled(shelves, games, capacityCm) // half-empty boards: the fill hint on the shelf offers it
 }
