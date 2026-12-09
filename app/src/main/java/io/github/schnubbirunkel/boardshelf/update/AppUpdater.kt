@@ -145,12 +145,10 @@ class AppUpdater(private val context: Context, private val http: OkHttpClient) {
 
     fun installIntent(apk: File): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        @Suppress("DEPRECATION")
-        return Intent(Intent.ACTION_INSTALL_PACKAGE)
+        // Plain VIEW intent to the system installer, as in Barkeep (no privileged installer extras).
+        return Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-            .putExtra(Intent.EXTRA_RETURN_RESULT, false)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     private suspend fun fetchLatest(): AppRelease? = withContext(Dispatchers.IO) {
