@@ -220,6 +220,25 @@
     <string name="tab_manuals">Rulebooks</string>
     <string name="tab_rating">Rating</string>
     <string name="tab_savestates">Game states</string>
+    <string name="update_title">Updates</string>
+    <string name="update_installed_version">Installed: version %1$s</string>
+    <string name="update_available_title">Version %1$s is available</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading version %1$s…</string>
+    <string name="update_ready_title">Version %1$s is downloaded</string>
+    <string name="update_ready_explain">Tap “Install” and confirm the update. Your collection is kept.</string>
+    <string name="update_permission_explain">Allow Boardshelf to install apps in the Android settings (“Install unknown apps”), then tap “Install” again.</string>
+    <string name="update_failed">Update failed</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_open_github">Open on GitHub</string>
+    <string name="update_auto">Check for updates automatically</string>
+    <string name="update_auto_explain">Looks for a new version on GitHub when the app starts.</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_all_releases">All versions</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_check_failed">Check failed: %1$s</string>
+    <string name="update_debug_build">Debug build: updates are only shown here; installing adds the regular app next to it.</string>
     <string-array name="demo_shelf_names">
         <item>Strategy</item>
         <item>Family games</item>

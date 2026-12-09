@@ -8,12 +8,15 @@ import io.github.schnubbirunkel.boardshelf.net.BggApi
 import io.github.schnubbirunkel.boardshelf.net.WikiApi
 import io.github.schnubbirunkel.boardshelf.net.createHttpClient
 import io.github.schnubbirunkel.boardshelf.ui.box3d.TextureCache
+import io.github.schnubbirunkel.boardshelf.update.AppUpdater
 import io.github.schnubbirunkel.boardshelf.util.AppFiles
 
 class BoardshelfApp : Application() {
     lateinit var repository: Repository
         private set
     lateinit var textures: TextureCache
+        private set
+    lateinit var updater: AppUpdater
         private set
 
     override fun onCreate() {
@@ -33,5 +36,6 @@ class BoardshelfApp : Application() {
             settings = settings,
         )
         textures = TextureCache(this, files)
+        updater = AppUpdater(this, http)
     }
 }

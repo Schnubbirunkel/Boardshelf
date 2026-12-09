@@ -49,6 +49,7 @@ import io.github.schnubbirunkel.boardshelf.ui.settings.SettingsScreen
 import io.github.schnubbirunkel.boardshelf.ui.shelf.ShelfScreen
 import io.github.schnubbirunkel.boardshelf.ui.shelf.ShelvesScreen
 import io.github.schnubbirunkel.boardshelf.ui.theme.BoardshelfTheme
+import io.github.schnubbirunkel.boardshelf.update.UpdatePrompt
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -163,6 +164,7 @@ class MainActivity : AppCompatActivity() {
                         ScanManualScreen(it.arguments?.getLong("id") ?: 0L, onDone = { nav.popBackStack() })
                     }
                 }
+                UpdatePrompt()
                 }
             }
         }

@@ -57,6 +57,7 @@ import io.github.schnubbirunkel.boardshelf.net.BggApi
 import io.github.schnubbirunkel.boardshelf.ui.app
 import io.github.schnubbirunkel.boardshelf.ui.errorText
 import io.github.schnubbirunkel.boardshelf.ui.openUrl
+import io.github.schnubbirunkel.boardshelf.update.UpdateSettings
 import kotlinx.coroutines.launch
 import kotlin.system.exitProcess
 
@@ -278,6 +279,10 @@ fun SettingsScreen(onBack: () -> Unit, onBggImport: () -> Unit = {}) {
             Section(stringResource(R.string.settings_demo)) {
                 Text(stringResource(R.string.settings_demo_explain), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { scope.launch { DemoData.seed(context, repo) } }) { Text(stringResource(R.string.settings_demo_load)) }
+            }
+
+            Section(stringResource(R.string.update_title)) {
+                UpdateSettings()
             }
 
             Section(stringResource(R.string.settings_about)) {
