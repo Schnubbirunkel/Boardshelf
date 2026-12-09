@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
                             onSettings = { nav.navigate("settings") },
                             onManageShelves = { nav.navigate("shelves") },
                             onBggImport = { nav.navigate("bggimport") },
+                            onOpenGameDirect = { nav.navigate("game/$it") },
                         )
                     }
                     screen(

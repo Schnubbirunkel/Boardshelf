@@ -88,6 +88,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.schnubbirunkel.boardshelf.R
 import io.github.schnubbirunkel.boardshelf.data.Game
+import io.github.schnubbirunkel.boardshelf.data.GameSearch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
+import coil.compose.AsyncImage
+import io.github.schnubbirunkel.boardshelf.ui.app
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import io.github.schnubbirunkel.boardshelf.data.Repository
 import io.github.schnubbirunkel.boardshelf.data.Shelf
 import io.github.schnubbirunkel.boardshelf.ui.appViewModel
@@ -133,6 +149,8 @@ fun ShelfScreen(
     onSettings: () -> Unit,
     onManageShelves: () -> Unit,
     onBggImport: () -> Unit = {},
+    /** Opens a game without the shelf animation (from the search results). */
+    onOpenGameDirect: (Long) -> Unit = onOpenGame,
 ) {
     val vm = appViewModel { ShelfViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -141,6 +159,12 @@ fun ShelfScreen(
     var menu by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf<Opening?>(null) }
     var editMode by rememberSaveable { mutableStateOf(false) }
+    // search: the result list is shown while typing; picking a result hides it and jumps to the box
+    var resultsOpen by remember { mutableStateOf(true) }
+    var focusId by remember { mutableStateOf<Long?>(null) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val headerPx = with(density) { HEADER_HEIGHT.toPx() }
@@ -157,14 +181,24 @@ fun ShelfScreen(
                 title = {
                     if (searching) {
                         TextField(
-                            value = query, onValueChange = { query = it },
+                            value = query, onValueChange = { query = it; resultsOpen = true },
                             placeholder = { Text(stringResource(R.string.shelf_search_hint)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                keyboard?.hide()
+                                // "search" on the keyboard jumps to the best match, like picking it from the list
+                                val st = state
+                                if (st != null) GameSearch.search(st.games, query, st.shelves.associate { it.id to it.name })
+                                    .firstOrNull()?.let { focusId = it.game.id; resultsOpen = false }
+                            }),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocus)
+                                .onFocusChanged { if (it.isFocused) resultsOpen = true }
                         )
                     } else if (editMode) {
                         Text(stringResource(R.string.shelf_edit_title))
@@ -198,9 +232,17 @@ fun ShelfScreen(
         }
     ) { padding ->
         val st = state ?: return@Scaffold
+        val shelfNames = remember(st.shelves) { st.shelves.associate { it.id to it.name } }
+        val hits = remember(st.games, shelfNames, query, searching) {
+            if (searching) GameSearch.search(st.games, query, shelfNames) else emptyList()
+        }
+        val matchIds = remember(hits, query, searching) {
+            if (searching && query.isNotBlank()) hits.map { it.game.id }.toSet() else null
+        }
         Box(Modifier.fillMaxSize()) {
             ShelfWall(
-                shelves = st.shelves, games = st.games, spineMode = true, query = query,
+                shelves = st.shelves, games = st.games, spineMode = true, matchIds = matchIds,
+                focusId = focusId, onFocusDone = { focusId = null },
                 hiddenId = opening?.game?.id,
                 onOpen = { id, rect -> if (opening == null) st.games.firstOrNull { it.id == id }?.let { vm.handover(it); opening = Opening(it, rect) } },
                 onOrder = vm::applyOrder, padding = padding, scroll = scroll, editMode = editMode,
@@ -250,6 +292,19 @@ fun ShelfScreen(
                         IconButton(onClick = vm::dismissBatch, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Close, null, Modifier.size(16.dp)) }
                     }
                 }
+            }
+            if (searching && query.isNotBlank() && resultsOpen) {
+                SearchResults(
+                    hits = hits,
+                    places = remember(st.shelves, st.games) { shelfPlaces(st.shelves, st.games) },
+                    topPadding = padding.calculateTopPadding(),
+                    onLocate = { id -> keyboard?.hide(); resultsOpen = false; focusId = id },
+                    onOpen = { id ->
+                        keyboard?.hide()
+                        st.games.firstOrNull { it.id == id }?.let(vm::handover)
+                        onOpenGameDirect(id)
+                    },
+                )
             }
             if (st.games.isEmpty()) {
                 GlassCard(Modifier.align(Alignment.Center).padding(32.dp)) {
@@ -339,7 +394,11 @@ private fun ShelfWall(
     shelves: List<Shelf>,
     games: List<Game>,
     spineMode: Boolean,
-    query: String,
+    /** Ids of the search results; null when not searching. Other boxes are dimmed. */
+    matchIds: Set<Long>?,
+    /** A box to scroll to and pull out briefly (picked from the search results). */
+    focusId: Long?,
+    onFocusDone: () -> Unit,
     hiddenId: Long?,
     onOpen: (Long, Rect) -> Unit,
     onOrder: (Map<Long, List<Long>>) -> Unit,
@@ -422,7 +481,23 @@ private fun ShelfWall(
             }
         }
 
-        val q = query.trim().lowercase()
+        // jump to a search result: scroll it to the middle of the screen and let it come out for a moment
+        val currentFocusDone by rememberUpdatedState(onFocusDone)
+        LaunchedEffect(focusId) {
+            val id = focusId ?: return@LaunchedEffect
+            val item = currentLayout.items[id]
+            if (item != null) {
+                val visibleBottom = viewportH - with(density) { padding.calculateBottomPadding().toPx() }
+                val target = (item.y + item.h / 2 - (barPx + visibleBottom) / 2).roundToInt().coerceIn(0, scroll.maxValue)
+                scroll.animateScrollTo(target, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 200f))
+                peekId = id
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                kotlinx.coroutines.delay(1600)
+                if (peekId == id) peekId = null
+            }
+            currentFocusDone()
+        }
+
         Box(
             Modifier
                 .fillMaxSize()
@@ -522,8 +597,7 @@ private fun ShelfWall(
                     val g = gamesById[item.id] ?: return@forEach
                     key(item.id) {
                         val pos by animateIntOffsetAsState(IntOffset(item.x.roundToInt(), item.y.roundToInt()), label = "box")
-                        val match = q.isEmpty() || g.name.lowercase().contains(q) ||
-                            (g.designers?.lowercase()?.contains(q) == true) || (g.categories?.lowercase()?.contains(q) == true)
+                        val match = matchIds == null || g.id in matchIds
                         ShelfBox(
                             g, SPINE_YAW, SHELF_PITCH,
                             Modifier
@@ -606,4 +680,111 @@ private fun DrawScope.drawShelf(layout: ShelfLayout, d: ShelfDims) {
     drawRect(sideBrush, topLeft = Offset(0f, top), size = Size(d.side, bottom - top))
     val sideBrushR = Brush.horizontalGradient(listOf(Deco.plank, Deco.plankLight, Deco.plank, Deco.plankDark), startX = w - d.side, endX = w)
     drawRect(sideBrushR, topLeft = Offset(w - d.side, top), size = Size(d.side, bottom - top))
+}
+
+/** Shelf name and 1-based spot of every game, in the order the shelf shows them. */
+private fun shelfPlaces(shelves: List<Shelf>, games: List<Game>): Map<Long, Pair<String, Int>> {
+    val known = shelves.map { it.id }.toSet()
+    val out = HashMap<Long, Pair<String, Int>>()
+    shelves.forEachIndexed { i, s ->
+        val onShelf = games.filter { it.shelfId == s.id }.sortedBy { it.position } +
+            if (i == 0) games.filter { it.shelfId == null || it.shelfId !in known } else emptyList()
+        onShelf.forEachIndexed { k, g -> out[g.id] = s.name to k + 1 }
+    }
+    return out
+}
+
+@Composable
+private fun fieldLabel(f: GameSearch.Field): String? = when (f) {
+    GameSearch.Field.NAME, GameSearch.Field.SHELF -> null
+    GameSearch.Field.DESIGNER -> stringResource(R.string.search_field_designer)
+    GameSearch.Field.PUBLISHER -> stringResource(R.string.search_field_publisher)
+    GameSearch.Field.CATEGORY -> stringResource(R.string.search_field_category)
+    GameSearch.Field.MECHANIC -> stringResource(R.string.search_field_mechanic)
+    GameSearch.Field.YEAR -> stringResource(R.string.search_field_year)
+    GameSearch.Field.BARCODE -> stringResource(R.string.search_field_barcode)
+    GameSearch.Field.NOTES -> stringResource(R.string.search_field_notes)
+}
+
+/** Glass panel under the search field: every match with its cover, shelf and spot. */
+@Composable
+private fun SearchResults(
+    hits: List<GameSearch.Hit>,
+    places: Map<Long, Pair<String, Int>>,
+    topPadding: androidx.compose.ui.unit.Dp,
+    onLocate: (Long) -> Unit,
+    onOpen: (Long) -> Unit,
+) {
+    val repo = androidx.compose.ui.platform.LocalContext.current.app().repository
+    Box(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(top = topPadding + 4.dp, start = 12.dp, end = 12.dp, bottom = 12.dp)
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 440.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF0161A20))
+                .glass(RoundedCornerShape(24.dp))
+        ) {
+            Text(
+                if (hits.isEmpty()) stringResource(R.string.search_none)
+                else pluralStringResource(R.plurals.search_results, hits.size, hits.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = if (hits.isEmpty()) 12.dp else 4.dp)
+            )
+            LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+                items(hits, key = { it.game.id }) { hit ->
+                    val g = hit.game
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onLocate(g.id) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val cover: Any? = repo.files.resolve(g.coverPath)?.takeIf { it.exists() } ?: g.imageUrl
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x22FFFFFF)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text(g.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(
+                                g.name + (g.year?.let { " ($it)" } ?: ""),
+                                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            places[g.id]?.let { (shelf, spot) ->
+                                Text(
+                                    stringResource(R.string.search_place, shelf, spot),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            val label = fieldLabel(hit.field)
+                            if (label != null && hit.fieldText != null) {
+                                Text(
+                                    "$label: ${hit.fieldText}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onOpen(g.id) }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.search_open))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
